@@ -6,6 +6,7 @@ using MimeKit;
 using RazorLight;
 using System.IO;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace API.Infrastructure.Users {
@@ -26,24 +27,24 @@ namespace API.Infrastructure.Users {
             this.parametersRepo = parametersRepo;
         }
 
-        public async Task EmailUserDetails(UserExtended user) {
+        public async Task EmailUserDetails(UserExtended user, CancellationToken cancellationToken) {
             using var smtp = new SmtpClient();
             smtp.Connect(emailUserSettings.SmtpClient, emailUserSettings.Port);
             smtp.Authenticate(emailUserSettings.Username, emailUserSettings.Password);
-            await smtp.SendAsync(await BuildMessage(user));
+            await smtp.SendAsync(await BuildMessage(user, cancellationToken));
             smtp.Disconnect(true);
         }
 
-        private async Task<MimeMessage> BuildMessage(UserExtended user) {
+        private async Task<MimeMessage> BuildMessage(UserExtended user, CancellationToken cancellationToken) {
             var message = new MimeMessage { Sender = MailboxAddress.Parse(emailUserSettings.Username) };
             message.From.Add(new MailboxAddress(emailUserSettings.From, emailUserSettings.Username));
             message.To.Add(MailboxAddress.Parse(user.Email));
             message.Subject = "✨ Ο νέος λογαριασμός σας είναι έτοιμος";
-            message.Body = new BodyBuilder { HtmlBody = await BuildTemplate(user) }.ToMessageBody();
+            message.Body = new BodyBuilder { HtmlBody = await BuildTemplate(user, cancellationToken) }.ToMessageBody();
             return message;
         }
 
-        private async Task<string> BuildTemplate(UserExtended user) {
+        private async Task<string> BuildTemplate(UserExtended user, CancellationToken cancellationToken) {
             RazorLightEngine engine = new RazorLightEngineBuilder()
                 .UseEmbeddedResourcesProject(Assembly.GetEntryAssembly())
                 .Build();
@@ -55,7 +56,7 @@ namespace API.Infrastructure.Users {
                     Displayname = user.Displayname,
                     Email = user.Email,
                     Url = environmentSettings.BaseUrl,
-                    CompanyPhones = parametersRepo.GetAsync().Result.Phones,
+                    CompanyPhones = parametersRepo.GetAsync(cancellationToken).Result.Phones,
                 });
         }
 

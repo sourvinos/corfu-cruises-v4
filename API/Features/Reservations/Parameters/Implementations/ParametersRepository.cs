@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using System.Threading;
 
 namespace API.Features.Reservations.Parameters {
 
@@ -13,7 +14,7 @@ namespace API.Features.Reservations.Parameters {
 
         public ReservationParametersRepository(AppDbContext appDbContext, IHttpContextAccessor httpContext, IOptions<TestingEnvironment> boosettings, UserManager<UserExtended> userManager) : base(appDbContext, httpContext, boosettings, userManager) { }
 
-        public async Task<ReservationParameter> GetAsync() {
+        public async Task<ReservationParameter> GetAsync(CancellationToken cancellationToken) {
             return await context.ReservationParameters
                 .AsNoTracking()
                 .SingleOrDefaultAsync();

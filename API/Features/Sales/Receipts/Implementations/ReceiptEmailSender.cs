@@ -8,6 +8,7 @@ using System.IO;
 using System.Reflection;
 using System.Threading.Tasks;
 using API.Infrastructure.EmailServices;
+using System.Threading;
 
 namespace API.Features.Sales.Receipts {
 
@@ -25,20 +26,20 @@ namespace API.Features.Sales.Receipts {
             this.parametersRepo = parametersRepo;
         }
 
-        public async Task SendReceiptToEmail(EmailQueue emailQueue, string email) {
+        public async Task SendReceiptToEmail(EmailQueue emailQueue, string email, CancellationToken cancellationToken) {
             using var smtp = new SmtpClient();
             smtp.Connect(emailReceiptSettings.SmtpClient, emailReceiptSettings.Port);
             smtp.Authenticate(emailReceiptSettings.Username, emailReceiptSettings.Password);
-            await smtp.SendAsync(await BuildReceiptMessage(emailQueue, email));
+            await smtp.SendAsync(await BuildReceiptMessage(emailQueue, email, cancellationToken));
             smtp.Disconnect(true);
         }
 
-        private async Task<MimeMessage> BuildReceiptMessage(EmailQueue emailQueue, string email) {
+        private async Task<MimeMessage> BuildReceiptMessage(EmailQueue emailQueue, string email, CancellationToken cancellationToken) {
             var message = new MimeMessage { Sender = MailboxAddress.Parse(emailReceiptSettings.Username) };
             message.From.Add(new MailboxAddress(emailReceiptSettings.From, emailReceiptSettings.Username));
             message.To.AddRange(BuildReceivers(email));
             message.Subject = "✨ Αποστολή αποδείξεων είσπραξης";
-            var builder = new BodyBuilder { HtmlBody = await BuildEmailReceiptTemplate() };
+            var builder = new BodyBuilder { HtmlBody = await BuildEmailReceiptTemplate(cancellationToken) };
             builder.Attachments.Add(Path.Combine("Reports" + Path.DirectorySeparatorChar + "Invoices" + Path.DirectorySeparatorChar + emailQueue.EntityId.ToString() + ".pdf"));
             message.Body = builder.ToMessageBody();
             return message;
@@ -53,13 +54,13 @@ namespace API.Features.Sales.Receipts {
             return x;
         }
 
-        private async Task<string> BuildEmailReceiptTemplate() {
+        private async Task<string> BuildEmailReceiptTemplate(CancellationToken cancellationToken) {
             RazorLightEngine engine = new RazorLightEngineBuilder()
                 .UseEmbeddedResourcesProject(Assembly.GetEntryAssembly())
                 .Build();
             return await engine.CompileRenderStringAsync("key", LoadEmailReceiptTemplateFromFile(), new EmailReceiptTemplateVM {
-                Email = parametersRepo.GetAsync().Result.Email,
-                CompanyPhones = parametersRepo.GetAsync().Result.Phones,
+                Email = parametersRepo.GetAsync(cancellationToken).Result.Email,
+                CompanyPhones = parametersRepo.GetAsync(cancellationToken).Result.Phones,
             });
         }
 

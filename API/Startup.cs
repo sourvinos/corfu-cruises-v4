@@ -1,11 +1,9 @@
 using System;
 using API.Infrastructure.Auth;
 using API.Infrastructure.Classes;
-using API.Infrastructure.EmailServices;
 using API.Infrastructure.Extensions;
 using API.Infrastructure.Helpers;
 using API.Infrastructure.Middleware;
-using API.Infrastructure.QueueServices;
 using API.Infrastructure.ReservationQueueServices;
 using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Builder;
@@ -78,6 +76,7 @@ namespace API {
             services.AddAntiforgery(options => { options.Cookie.Name = "_af"; options.Cookie.HttpOnly = true; options.Cookie.SecurePolicy = CookieSecurePolicy.Always; options.HeaderName = "X-XSRF-TOKEN"; });
             services.AddAutoMapper(typeof(Startup));
             services.AddDbContext<AppDbContext>();
+            services.AddHttpClient();
             services.AddScoped<ModelValidationAttribute>();
             services.AddRazorPages().AddRazorRuntimeCompilation();
             services.AddSignalR();
@@ -98,8 +97,10 @@ namespace API {
             services.Configure<TokenSettings>(options => Configuration.GetSection("TokenSettings").Bind(options));
             services.Configure<TestingEnvironment>(options => Configuration.GetSection("TestingEnvironment").Bind(options));
             services.Configure<HostOptions>(hostOptions => { hostOptions.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore; });
-            // services.AddHostedService<EmailQueueService>();
+            services.AddScoped<ReservationQueueProcessor>();
             services.AddHostedService<ReservationQueueService>();
+            // services.AddHostedService<EmailQueueService>();
+            // services.AddHostedService<ReservationQueueService>();
         }
 
         public void ConfigureLocalDevelopment(IApplicationBuilder app) {

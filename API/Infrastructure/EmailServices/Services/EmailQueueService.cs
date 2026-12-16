@@ -70,28 +70,28 @@ namespace API.Infrastructure.EmailServices {
             this.userManager = userManager;
         }
 
-        protected override async Task ExecuteAsync(CancellationToken stoppingToken) {
-            while (!stoppingToken.IsCancellationRequested) {
-                await Task.Delay(TimeSpan.FromSeconds(value: environmentSettings.EmailSecondsDelay), stoppingToken);
+        protected override async Task ExecuteAsync(CancellationToken cancellationToken) {
+            while (!cancellationToken.IsCancellationRequested) {
+                await Task.Delay(TimeSpan.FromSeconds(value: environmentSettings.EmailSecondsDelay), cancellationToken);
                 if (context.SaleParameters.AsNoTracking().FirstOrDefault().EmailInvoicesIsActive) {
                     Log.Information("Email Queue");
                     var x = await emailQueueRepo.GetFirstNotCompleted();
                     if (x != null) {
-                        if (x.Initiator == "ResetPassword") { SendResetPassword(x); }
-                        if (x.Initiator == "UserDetails") { await SendUserDetailsAsync(x); }
-                        if (x.Initiator == "CheckIn" || x.Initiator == "Reservation") { await SendReservationAsync(x); }
-                        if (x.Initiator == "Invoices") { await DoInvoiceTasks(x); }
-                        if (x.Initiator == "Receipts") { await DoReceiptTasks(x); }
-                        if (x.Initiator == "SaleLedgers") { await SendLedgerAsync(x); }
+                        if (x.Initiator == "ResetPassword") { SendResetPassword(x, cancellationToken); }
+                        if (x.Initiator == "UserDetails") { await SendUserDetailsAsync(x, cancellationToken); }
+                        if (x.Initiator == "CheckIn" || x.Initiator == "Reservation") { await SendReservationAsync(x, cancellationToken); }
+                        if (x.Initiator == "Invoices") { await DoInvoiceTasks(x, cancellationToken); }
+                        if (x.Initiator == "Receipts") { await DoReceiptTasks(x, cancellationToken); }
+                        if (x.Initiator == "SaleLedgers") { await SendLedgerAsync(x, cancellationToken); }
                     }
                 }
             }
         }
 
-        private async void SendResetPassword(EmailQueue emailQueue) {
+        private async void SendResetPassword(EmailQueue emailQueue, CancellationToken cancellationToken) {
             var x = userManager.Users.Where(x => x.Id == emailQueue.EntityId.ToString()).FirstOrDefaultAsync().Result;
             if (x != null) {
-                var response = emailAccountSender.EmailForgotPassword(x.UserName, x.Displayname, x.Email, environmentSettings.BaseUrl + "/#/resetPassword?email=" + x.Email + "&token=" + WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(await userManager.GeneratePasswordResetTokenAsync(x))));
+                var response = emailAccountSender.EmailForgotPassword(x.UserName, x.Displayname, x.Email, environmentSettings.BaseUrl + "/#/resetPassword?email=" + x.Email + "&token=" + WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(await userManager.GeneratePasswordResetTokenAsync(x))), cancellationToken);
                 if (response.Exception == null) {
                     emailQueue.IsSent = true;
                     emailQueueRepo.Update(emailQueue);
@@ -99,10 +99,10 @@ namespace API.Infrastructure.EmailServices {
             }
         }
 
-        private async Task SendUserDetailsAsync(EmailQueue emailQueue) {
+        private async Task SendUserDetailsAsync(EmailQueue emailQueue, CancellationToken cancellationToken) {
             var x = await userManager.Users.Where(x => x.Id == emailQueue.EntityId.ToString()).FirstOrDefaultAsync();
             if (x != null) {
-                var response = emailUserSender.EmailUserDetails(x);
+                var response = emailUserSender.EmailUserDetails(x, cancellationToken);
                 if (response.Exception == null) {
                     emailQueue.IsSent = true;
                     emailQueueRepo.Update(emailQueue);
@@ -110,10 +110,10 @@ namespace API.Infrastructure.EmailServices {
             }
         }
 
-        private async Task SendReservationAsync(EmailQueue emailQueue) {
+        private async Task SendReservationAsync(EmailQueue emailQueue, CancellationToken cancellationToken) {
             var x = await reservationReadRepo.GetByIdAsync(emailQueue.EntityId.ToString(), true);
             if (x != null) {
-                var response = checkInSendToEmail.SendReservationToEmail(mapper.Map<Reservation, CheckInBoardingPassReservationVM>(x));
+                var response = checkInSendToEmail.SendReservationToEmail(mapper.Map<Reservation, CheckInBoardingPassReservationVM>(x), cancellationToken);
                 if (response.Exception == null) {
                     emailQueue.IsSent = true;
                     emailQueueRepo.Update(emailQueue);
@@ -125,11 +125,11 @@ namespace API.Infrastructure.EmailServices {
             }
         }
 
-        private async Task DoInvoiceTasks(EmailQueue emailQueue) {
+        private async Task DoInvoiceTasks(EmailQueue emailQueue, CancellationToken cancellationToken) {
             var invoice = await invoiceReadRepo.GetByIdForPdfAsync(emailQueue.EntityId.ToString());
             if (invoice != null) {
                 if (invoicePdfRepo.BuildPdf(mapper.Map<Invoice, InvoicePdfVM>(invoice)) != "") {
-                    if (emailInvoiceSender.SendInvoiceToEmail(emailQueue, invoice.Customer.Email).Exception == null) {
+                    if (emailInvoiceSender.SendInvoiceToEmail(emailQueue, invoice.Customer.Email, cancellationToken).Exception == null) {
                         emailQueue.IsSent = true;
                         emailQueueRepo.Update(emailQueue);
                         invoice.IsEmailPending = false;
@@ -140,11 +140,11 @@ namespace API.Infrastructure.EmailServices {
             }
         }
 
-        private async Task DoReceiptTasks(EmailQueue emailQueue) {
+        private async Task DoReceiptTasks(EmailQueue emailQueue, CancellationToken cancellationToken) {
             var receipt = await receiptRepo.GetByIdForPdfAsync(emailQueue.EntityId.ToString());
             if (receipt != null) {
                 if (receiptPdfRepo.BuildPdf(mapper.Map<Receipt, ReceiptPdfVM>(receipt)) != "") {
-                    if (emailReceiptSender.SendReceiptToEmail(emailQueue, receipt.Customer.Email).Exception == null) {
+                    if (emailReceiptSender.SendReceiptToEmail(emailQueue, receipt.Customer.Email, cancellationToken).Exception == null) {
                         emailQueue.IsSent = true;
                         emailQueueRepo.Update(emailQueue);
                         receipt.IsEmailPending = false;
@@ -155,7 +155,7 @@ namespace API.Infrastructure.EmailServices {
             }
         }
 
-        private async Task SendLedgerAsync(EmailQueue emailQueue) {
+        private async Task SendLedgerAsync(EmailQueue emailQueue, CancellationToken cancellationToken) {
             var ledgerCriteria = new LedgerCriteria {
                 FromDate = emailQueue.FromDate,
                 ToDate = emailQueue.ToDate,
@@ -169,7 +169,7 @@ namespace API.Infrastructure.EmailServices {
                 CustomerId = (int)emailQueue.CustomerId,
                 Filenames = filenames
             };
-            var response = ledgerEmailSender.SendLedgerToEmail(x);
+            var response = ledgerEmailSender.SendLedgerToEmail(x, cancellationToken);
             if (response.Exception == null) {
                 emailQueue.IsSent = true;
                 emailQueueRepo.Update(emailQueue);

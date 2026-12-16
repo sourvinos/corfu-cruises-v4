@@ -9,6 +9,7 @@ using MimeKit;
 using RazorLight;
 using System.IO;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace API.Features.Sales.Ledgers {
@@ -31,21 +32,21 @@ namespace API.Features.Sales.Ledgers {
             this.parametersRepo = parametersRepo;
         }
 
-        public async Task SendLedgerToEmail(EmailLedgerVM model) {
+        public async Task SendLedgerToEmail(EmailLedgerVM model, CancellationToken cancellationToken) {
             using var smtp = new SmtpClient();
             smtp.Connect(emailInvoiceSettings.SmtpClient, emailInvoiceSettings.Port);
             smtp.Authenticate(emailInvoiceSettings.Username, emailInvoiceSettings.Password);
-            await smtp.SendAsync(await BuildLedgerMessage(model));
+            await smtp.SendAsync(await BuildLedgerMessage(model, cancellationToken));
             smtp.Disconnect(true);
         }
 
-        private async Task<MimeMessage> BuildLedgerMessage(EmailLedgerVM model) {
+        private async Task<MimeMessage> BuildLedgerMessage(EmailLedgerVM model, CancellationToken cancellationToken) {
             var customer = GetCustomerAsync(model.CustomerId).Result;
             var message = new MimeMessage { Sender = MailboxAddress.Parse(emailInvoiceSettings.Username) };
             message.From.Add(new MailboxAddress(emailInvoiceSettings.From, emailInvoiceSettings.Username));
             message.To.AddRange(BuildReceivers(customer.Email));
             message.Subject = "✨ Λογιστική καρτέλα και ανάλυση λογαριασμού";
-            var builder = new BodyBuilder { HtmlBody = await BuildEmailLedgerTemplate(customer.Email) };
+            var builder = new BodyBuilder { HtmlBody = await BuildEmailLedgerTemplate(customer.Email, cancellationToken) };
             foreach (var filename in model.Filenames) {
                 builder.Attachments.Add(Path.Combine("Reports" + Path.DirectorySeparatorChar + "Ledgers" + Path.DirectorySeparatorChar + filename));
             }
@@ -62,7 +63,7 @@ namespace API.Features.Sales.Ledgers {
             return internetAddressList;
         }
 
-        private async Task<string> BuildEmailLedgerTemplate(string email) {
+        private async Task<string> BuildEmailLedgerTemplate(string email, CancellationToken cancellationToken) {
             RazorLightEngine engine = new RazorLightEngineBuilder()
                 .UseEmbeddedResourcesProject(Assembly.GetEntryAssembly())
                 .Build();
@@ -71,7 +72,7 @@ namespace API.Features.Sales.Ledgers {
                 LoadEmailLedgerTemplateFromFile(),
                 new EmailLedgerTemplateVM {
                     Email = email,
-                    CompanyPhones = parametersRepo.GetAsync().Result.Phones,
+                    CompanyPhones = parametersRepo.GetAsync(cancellationToken).Result.Phones,
                 });
         }
 

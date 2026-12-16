@@ -1,4 +1,5 @@
-﻿using System.Threading.Tasks;
+﻿using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -19,14 +20,14 @@ namespace API.Features.Reservations.PickupPointsLinkTwist {
 
         [HttpGet()]
         [Authorize(Roles = "admin")]
-        public async Task<PickupPointLinkTwistVM[]> Get() {
-            return await linkTwist.GetAllAsync();
+        public async Task<PickupPointLinkTwistVM[]> Get(CancellationToken cancellationToken) {
+            return await linkTwist.GetAllAsync(cancellationToken);
         }
 
         [HttpGet("{alias}")]
         [Authorize(Roles = "admin")]
-        public async Task<PickupPointLinkTwistVM> GetByAlias(string alias) {
-            return await linkTwist.GetByAliasAsync(alias);
+        public async Task<PickupPointLinkTwistVM> GetByAlias(string alias, CancellationToken cancellationToken) {
+            return await linkTwist.GetByAliasAsync(alias, cancellationToken);
         }
 
     }

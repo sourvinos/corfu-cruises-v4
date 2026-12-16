@@ -84,9 +84,9 @@ namespace API.Features.Reservations.Customers {
         public async Task<Customer> GetByLinkTwistRefererAsync(string referer) {
             return await context.Customers
                 .AsNoTracking()
-                .SingleOrDefaultAsync(x => x.LinkTwistReferer.Equals(referer, System.StringComparison.CurrentCultureIgnoreCase));
+                .SingleOrDefaultAsync(x => x.LinkTwistReferer == referer);
         }
-
+        
     }
 
 }

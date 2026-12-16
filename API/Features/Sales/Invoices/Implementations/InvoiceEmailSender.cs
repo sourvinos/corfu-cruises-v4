@@ -7,6 +7,7 @@ using MimeKit;
 using RazorLight;
 using System.IO;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace API.Features.Sales.Invoices {
@@ -25,20 +26,20 @@ namespace API.Features.Sales.Invoices {
             this.parametersRepo = parametersRepo;
         }
 
-        public async Task SendInvoiceToEmail(EmailQueue emailQueue, string email) {
+        public async Task SendInvoiceToEmail(EmailQueue emailQueue, string email, CancellationToken cancellationToken) {
             using var smtp = new SmtpClient();
             smtp.Connect(emailInvoiceSettings.SmtpClient, emailInvoiceSettings.Port);
             smtp.Authenticate(emailInvoiceSettings.Username, emailInvoiceSettings.Password);
-            await smtp.SendAsync(await BuildInvoiceMessage(emailQueue, email));
+            await smtp.SendAsync(await BuildInvoiceMessage(emailQueue, email, cancellationToken));
             smtp.Disconnect(true);
         }
 
-        private async Task<MimeMessage> BuildInvoiceMessage(EmailQueue emailQueue, string email) {
+        private async Task<MimeMessage> BuildInvoiceMessage(EmailQueue emailQueue, string email, CancellationToken cancellationToken) {
             var message = new MimeMessage { Sender = MailboxAddress.Parse(emailInvoiceSettings.Username) };
             message.From.Add(new MailboxAddress(emailInvoiceSettings.From, emailInvoiceSettings.Username));
             message.To.AddRange(BuildReceivers(email));
             message.Subject = "✨ Αποστολή παραστατικών παροχής υπηρεσιών";
-            var builder = new BodyBuilder { HtmlBody = await BuildEmailInvoiceTemplate() };
+            var builder = new BodyBuilder { HtmlBody = await BuildEmailInvoiceTemplate(cancellationToken) };
             builder.Attachments.Add(Path.Combine("Reports" + Path.DirectorySeparatorChar + "Invoices" + Path.DirectorySeparatorChar + emailQueue.EntityId.ToString() + ".pdf"));
             message.Body = builder.ToMessageBody();
             return message;
@@ -53,13 +54,13 @@ namespace API.Features.Sales.Invoices {
             return internetAddressList;
         }
 
-        private async Task<string> BuildEmailInvoiceTemplate() {
+        private async Task<string> BuildEmailInvoiceTemplate(CancellationToken cancellationToken) {
             RazorLightEngine engine = new RazorLightEngineBuilder()
                 .UseEmbeddedResourcesProject(Assembly.GetEntryAssembly())
                 .Build();
             var x = await engine.CompileRenderStringAsync("key", LoadEmailInvoiceTemplateFromFile(), new EmailInvoiceTemplateVM {
-                Email = parametersRepo.GetAsync().Result.Email,
-                CompanyPhones = parametersRepo.GetAsync().Result.Phones,
+                Email = parametersRepo.GetAsync(cancellationToken).Result.Email,
+                CompanyPhones = parametersRepo.GetAsync(cancellationToken).Result.Phones,
             });
             return x;
         }

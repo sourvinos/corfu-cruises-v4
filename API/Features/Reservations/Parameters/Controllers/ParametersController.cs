@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Threading.Tasks;
 using API.Infrastructure.Extensions;
 using API.Infrastructure.Helpers;
@@ -23,8 +24,8 @@ namespace API.Features.Reservations.Parameters {
 
         [HttpGet]
         [AllowAnonymous]
-        public async Task<ResponseWithBody> Get() {
-            var x = await parametersRepo.GetAsync();
+        public async Task<ResponseWithBody> Get(CancellationToken cancellationToken) {
+            var x = await parametersRepo.GetAsync(cancellationToken);
             return new ResponseWithBody {
                 Code = 200,
                 Icon = Icons.Info.ToString(),
@@ -36,8 +37,8 @@ namespace API.Features.Reservations.Parameters {
         [HttpPut]
         [Authorize(Roles = "admin")]
         [ServiceFilter(typeof(ModelValidationAttribute))]
-        public async Task<Response> Put([FromBody] ParameterWriteDto parameter) {
-            var x = await parametersRepo.GetAsync();
+        public async Task<Response> Put([FromBody] ParameterWriteDto parameter, CancellationToken cancellationToken) {
+            var x = await parametersRepo.GetAsync(cancellationToken);
             if (x != null) {
                 var z = parameterValidation.IsValid(x, parameter);
                 if (z == 200) {

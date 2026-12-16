@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using API.Features.Reservations.Parameters;
 using API.Infrastructure.Helpers;
@@ -23,24 +24,24 @@ namespace API.Features.CheckIn {
             this.parametersRepo = parametersRepo;
         }
 
-        public async Task SendReservationToEmail(CheckInBoardingPassReservationVM reservation) {
+        public async Task SendReservationToEmail(CheckInBoardingPassReservationVM reservation, CancellationToken cancellationToken) {
             using var smtp = new SmtpClient();
             smtp.Connect(emailCheckInSettings.SmtpClient, emailCheckInSettings.Port);
             smtp.Authenticate(emailCheckInSettings.Username, emailCheckInSettings.Password);
-            await smtp.SendAsync(await BuildMessage(reservation));
+            await smtp.SendAsync(await BuildMessage(reservation, cancellationToken));
             smtp.Disconnect(true);
         }
 
-        private async Task<MimeMessage> BuildMessage(CheckInBoardingPassReservationVM reservation) {
+        private async Task<MimeMessage> BuildMessage(CheckInBoardingPassReservationVM reservation, CancellationToken cancellationToken) {
             var message = new MimeMessage { Sender = MailboxAddress.Parse(emailCheckInSettings.Username) };
             message.From.Add(new MailboxAddress(emailCheckInSettings.From, emailCheckInSettings.Username));
             message.To.Add(MailboxAddress.Parse(reservation.Email));
             message.Subject = "✨ Your reservation is ready!";
-            message.Body = new BodyBuilder { HtmlBody = await BuildTemplate(reservation) }.ToMessageBody();
+            message.Body = new BodyBuilder { HtmlBody = await BuildTemplate(reservation, cancellationToken) }.ToMessageBody();
             return message;
         }
 
-        private async Task<string> BuildTemplate(CheckInBoardingPassReservationVM reservation) {
+        private async Task<string> BuildTemplate(CheckInBoardingPassReservationVM reservation, CancellationToken cancellationToken) {
             RazorLightEngine engine = new RazorLightEngineBuilder()
                 .UseEmbeddedResourcesProject(Assembly.GetEntryAssembly())
                 .Build();
@@ -55,7 +56,7 @@ namespace API.Features.CheckIn {
                     TicketNo = reservation.TicketNo,
                     TotalPax = reservation.TotalPax,
                     Phones = reservation.Phones,
-                    CompanyPhones = parametersRepo.GetAsync().Result.Phones,
+                    CompanyPhones = parametersRepo.GetAsync(cancellationToken).Result.Phones,
                     PickupPoint = reservation.PickupPoint,
                     Remarks = reservation.Remarks,
                     Passengers = reservation.Passengers,

@@ -1,6 +1,7 @@
 {
     "compileOnSave": false,
     "compilerOptions": {
+        "skipLibCheck": true,
         "declaration": false,
         "esModuleInterop": true,
         "experimentalDecorators": true,
@@ -35,5 +36,5 @@
         "strictDomEventTypes": false,
         "strictInjectionParameters": true,
         "strictTemplates": true
-    }
+    },
 }
