@@ -1,6 +1,7 @@
 using System;
 using API.Infrastructure.Auth;
 using API.Infrastructure.Classes;
+using API.Infrastructure.EmailServices;
 using API.Infrastructure.Extensions;
 using API.Infrastructure.Helpers;
 using API.Infrastructure.Middleware;
@@ -99,8 +100,8 @@ namespace API {
             services.Configure<HostOptions>(hostOptions => { hostOptions.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore; });
             services.AddScoped<ReservationQueueProcessor>();
             services.AddHostedService<ReservationQueueService>();
-            // services.AddHostedService<EmailQueueService>();
-            // services.AddHostedService<ReservationQueueService>();
+            services.AddScoped<EmailQueueProcessor>();
+            services.AddHostedService<EmailQueueService>();
         }
 
         public void ConfigureLocalDevelopment(IApplicationBuilder app) {

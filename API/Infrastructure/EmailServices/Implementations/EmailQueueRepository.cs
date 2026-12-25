@@ -18,7 +18,7 @@ namespace API.Infrastructure.EmailServices {
 
         public async Task<EmailQueue> GetFirstNotCompleted() {
             return await context.EmailQueues
-                .Where(x => !x.IsSent)
+                .Where(x => x.IsSent == 0)
                 .OrderBy(x => x.Priority).ThenBy(x => x.PostAt)
                 .FirstOrDefaultAsync();
         }
@@ -36,7 +36,7 @@ namespace API.Infrastructure.EmailServices {
                 ToDate = emailQueue.ToDate != null ? emailQueue.ToDate : null,
                 CustomerId = emailQueue.CustomerId,
                 Priority = emailQueue.Priority,
-                IsSent = false,
+                IsSent = 0,
                 PostAt = DateHelpers.DateTimeToISOString(DateHelpers.GetLocalDateTime())
             };
         }

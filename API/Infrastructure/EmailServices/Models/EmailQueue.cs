@@ -11,7 +11,7 @@ namespace API.Infrastructure.EmailServices {
         public string? ToDate { get; set; }
         public int? CustomerId { get; set; }
         public byte Priority { get; set; }
-        public bool IsSent { get; set; }
+        public byte IsSent { get; set; }
         public string PostAt { get; set; }
 
     }

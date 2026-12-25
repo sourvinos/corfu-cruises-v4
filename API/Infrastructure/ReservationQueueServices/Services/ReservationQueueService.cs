@@ -33,6 +33,7 @@ namespace API.Infrastructure.ReservationQueueServices {
                     await using var scope = scopeFactory.CreateAsyncScope();
                     var processor = scope.ServiceProvider.GetRequiredService<ReservationQueueProcessor>();
                     await processor.ProcessAsync(stoppingToken);
+                    Log.Information("Reservation queue service cycle completed.");
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) {
                     break;

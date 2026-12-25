@@ -154,7 +154,6 @@ namespace API.Infrastructure.ReservationQueueServices {
                         x.IsImported = 1;
                         await context.SaveChangesAsync(cancellationToken);
                         await transaction.CommitAsync(cancellationToken);
-                        Log.Information("Reservation queue processed with no errors");
                     } else {
                         // Reservation validation failed
                         x.IsImported = 2;
