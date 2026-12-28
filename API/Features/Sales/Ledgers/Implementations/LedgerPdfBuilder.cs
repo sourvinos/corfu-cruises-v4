@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using API.Infrastructure.Classes;
 using API.Infrastructure.EmailServices;
@@ -27,7 +28,7 @@ namespace API.Features.Sales.Ledgers {
             return new FileStreamResult(memoryStream, "application/pdf");
         }
 
-        public async Task<string> CreatePdfLedger(LedgerCriteria criteria, int shipOwnerId) {
+        public async Task<string> CreatePdfLedger(LedgerCriteria criteria, int shipOwnerId, CancellationToken cancellationToken) {
             var emailQueue = new EmailQueue {
                 FromDate = criteria.FromDate,
                 ToDate = criteria.ToDate,
@@ -35,7 +36,7 @@ namespace API.Features.Sales.Ledgers {
             };
             var linesPerPage = 55;
             var linesPrinted = 0;
-            var ledger = await ProcessLedger(emailQueue, shipOwnerId);
+            var ledger = await ProcessLedger(emailQueue, shipOwnerId, cancellationToken);
             var locale = CultureInfo.CreateSpecificCulture("el-GR");
             GlobalFontSettings.FontResolver = new FileFontResolver();
             System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
@@ -74,8 +75,8 @@ namespace API.Features.Sales.Ledgers {
             return filename;
         }
 
-        private async Task<List<LedgerVM>> ProcessLedger(EmailQueue criteria, int shipOwnerId) {
-            var records = ledgerSaleRepo.BuildBalanceForLedger(await ledgerSaleRepo.GetForLedger(true, criteria.FromDate, criteria.ToDate, (int)criteria.CustomerId, shipOwnerId));
+        private async Task<List<LedgerVM>> ProcessLedger(EmailQueue criteria, int shipOwnerId, CancellationToken cancellationToken) {
+            var records = ledgerSaleRepo.BuildBalanceForLedger(await ledgerSaleRepo.GetForLedger(true, criteria.FromDate, criteria.ToDate, (int)criteria.CustomerId, shipOwnerId, cancellationToken));
             var previous = ledgerSaleRepo.BuildPrevious(records, criteria.FromDate);
             var requested = ledgerSaleRepo.BuildRequested(records, criteria.FromDate);
             var total = ledgerSaleRepo.BuildTotal(records);

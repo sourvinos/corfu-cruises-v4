@@ -62,7 +62,31 @@ namespace API.Infrastructure.ReservationQueueServices {
             using HttpClient httpClient = httpClientFactory.CreateClient();
             httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             httpClient.DefaultRequestHeaders.Add("API-Key", parameters.APIKey);
-            var x = JsonSerializer.Deserialize<ReservationLinkTwist[]>(await httpClient.GetStringAsync($"{parameters.APIUrl}/bookings?activity_date_time_from={fromDate}&activity_date_time_to={toDate}", cancellationToken))?.OrderBy(x => x.Details?.FirstOrDefault()?.Date).ToArray();
+            string response;
+            try {
+                response = await httpClient.GetStringAsync(
+                    $"{parameters.APIUrl}/bookings?activity_date_time_from={fromDate}&activity_date_time_to={toDate}",
+                    cancellationToken
+                );
+            }
+            catch (HttpRequestException ex) {
+                Log.Warning(ex, "Unable to update reservation queue from LinkTwist. Existing queue items will still be processed.");
+                return;
+            }
+            catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested) {
+                Log.Warning(ex, "LinkTwist request timed out. Existing queue items will still be processed.");
+                return;
+            }
+            ReservationLinkTwist[] x;
+            try {
+                x = JsonSerializer.Deserialize<ReservationLinkTwist[]>(response)?
+                    .OrderBy(x => x.Details?.FirstOrDefault()?.Date)
+                    .ToArray();
+            }
+            catch (JsonException ex) {
+                Log.Warning(ex, "LinkTwist returned an invalid bookings response. Existing queue items will still be processed.");
+                return;
+            }
             if (x == null || x.Length == 0) return;
             foreach (var item in x) {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -238,6 +262,7 @@ namespace API.Infrastructure.ReservationQueueServices {
 
         private static bool ValidateReservation(ReservationLinkTwist reservation) {
             return !string.IsNullOrWhiteSpace(reservation.Destination.Description) &&
+                !string.IsNullOrWhiteSpace(reservation.OurDestination.Description) &&
                 !string.IsNullOrWhiteSpace(reservation.Customer.Description) &&
                 !string.IsNullOrWhiteSpace(reservation.PickupPoint.Description) &&
                 reservation.TotalPax > 0;

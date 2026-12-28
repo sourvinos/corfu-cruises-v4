@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using API.Infrastructure.Interfaces;
 
@@ -8,7 +9,7 @@ namespace API.Features.Sales.Receipts {
 
         Task<IEnumerable<ReceiptListVM>> GetForPeriodAsync(ReceiptListCriteriaVM criteria);
         Task<Receipt> GetByIdAsync(string transactionId, bool includeTables);
-        Task<Receipt> GetByIdForPdfAsync(string receiptId);
+        Task<Receipt> GetByIdForPdfAsync(string receiptId, CancellationToken cancellationToken);
         Task<Receipt> GetByIdForPatchEmailSent(string receiptId);
         void UpdateEmailStatus(Receipt receipt, string receiptId, bool isEmailPending, bool isEmailSent);
         Task<int> IncreaseReceiptNoAsync(ReceiptWriteDto receipt);

@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using API.Infrastructure.Extensions;
 using API.Infrastructure.Helpers;
@@ -105,10 +106,10 @@ namespace API.Features.Sales.Receipts {
 
         [HttpPost("buildReceiptPdfs")]
         [Authorize(Roles = "admin")]
-        public async Task<ResponseWithBody> BuildReceiptPdfs([FromBody] string[] invoiceIds) {
+        public async Task<ResponseWithBody> BuildReceiptPdfs([FromBody] string[] invoiceIds, CancellationToken cancellationToken) {
             var filenames = new List<string>();
             foreach (var invoiceId in invoiceIds) {
-                var x = await receiptRepo.GetByIdForPdfAsync(invoiceId);
+                var x = await receiptRepo.GetByIdForPdfAsync(invoiceId, cancellationToken);
                 if (x != null) {
                     var z = receiptPdfRepo.BuildPdf(mapper.Map<Receipt, ReceiptPdfVM>(x));
                     filenames.Add(z);

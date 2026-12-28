@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using System;
 using API.Infrastructure.Helpers;
+using System.Threading;
 
 namespace API.Features.Sales.Invoices {
 
@@ -96,7 +97,7 @@ namespace API.Features.Sales.Invoices {
                 .SingleOrDefaultAsync();
         }
 
-        public async Task<Invoice> GetByIdForPdfAsync(string invoiceId) {
+        public async Task<Invoice> GetByIdForPdfAsync(string invoiceId, CancellationToken cancellationToken) {
             return await context.Invoices
                 .Include(x => x.Customer).ThenInclude(x => x.TaxOffice)
                 .Include(x => x.Customer).ThenInclude(x => x.Nationality)
@@ -109,7 +110,7 @@ namespace API.Features.Sales.Invoices {
                 .Include(x => x.Aade)
                 .Include(x => x.InvoicesPorts).ThenInclude(x => x.Port)
                 .Where(x => x.InvoiceId.ToString() == invoiceId)
-                .SingleOrDefaultAsync();
+                .SingleOrDefaultAsync(cancellationToken);
         }
 
         public async Task<InvoiceAade> GetInvoiceAadeByIdAsync(string invoiceId) {

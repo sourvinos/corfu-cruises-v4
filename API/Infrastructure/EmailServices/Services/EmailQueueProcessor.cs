@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Threading;
@@ -34,7 +35,6 @@ namespace API.Infrastructure.EmailServices {
         private readonly IEmailUserDetailsSender emailUserSender;
         private readonly IInvoicePdfRepository invoicePdfRepo;
         private readonly IInvoiceReadRepository invoiceReadRepo;
-        private readonly IInvoiceUpdateRepository invoiceUpdateRepo;
         private readonly ILedgerEmailSender ledgerEmailSender;
         private readonly ILedgerPdfBuilder ledgerPdfBuilder;
         private readonly IMapper mapper;
@@ -45,7 +45,7 @@ namespace API.Infrastructure.EmailServices {
 
         #endregion
 
-        public EmailQueueProcessor(AppDbContext context, ICheckInSendToEmail checkInSendToEmail, IEmailAccountSender emailAccountSender, IEmailInvoiceSender emailInvoiceSender, IEmailQueueRepository queueRepo, IEmailReceiptSender emailReceiptSender, IEmailUserDetailsSender emailUserDetailsSender, IInvoicePdfRepository invoicePdfRepo, IInvoiceReadRepository invoiceReadRepo, IInvoiceUpdateRepository invoiceUpdateRepo, ILedgerEmailSender emailSender, ILedgerPdfBuilder ledgerPdfBuilder, IMapper mapper, IOptions<EnvironmentSettings> environmentSettings, IReceiptPdfRepository receiptPdfRepo, IReceiptRepository receiptRepo, IReservationReadRepository reservationReadRepo, UserManager<UserExtended> userManager) {
+        public EmailQueueProcessor(AppDbContext context, ICheckInSendToEmail checkInSendToEmail, IEmailAccountSender emailAccountSender, IEmailInvoiceSender emailInvoiceSender, IEmailQueueRepository queueRepo, IEmailReceiptSender emailReceiptSender, IEmailUserDetailsSender emailUserDetailsSender, IInvoicePdfRepository invoicePdfRepo, IInvoiceReadRepository invoiceReadRepo, ILedgerEmailSender emailSender, ILedgerPdfBuilder ledgerPdfBuilder, IMapper mapper, IOptions<EnvironmentSettings> environmentSettings, IReceiptPdfRepository receiptPdfRepo, IReceiptRepository receiptRepo, IReservationReadRepository reservationReadRepo, UserManager<UserExtended> userManager) {
             this.context = context;
             this.checkInSendToEmail = checkInSendToEmail;
             this.emailAccountSender = emailAccountSender;
@@ -56,7 +56,6 @@ namespace API.Infrastructure.EmailServices {
             this.environmentSettings = environmentSettings.Value;
             this.invoicePdfRepo = invoicePdfRepo;
             this.invoiceReadRepo = invoiceReadRepo;
-            this.invoiceUpdateRepo = invoiceUpdateRepo;
             this.ledgerEmailSender = emailSender;
             this.ledgerPdfBuilder = ledgerPdfBuilder;
             this.mapper = mapper;
@@ -71,7 +70,7 @@ namespace API.Infrastructure.EmailServices {
             var parameters = await context.SaleParameters.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
             if (parameters?.EmailInvoicesIsActive != true) return;
             Log.Information("Email Queue");
-            var emailQueue = await emailQueueRepo.GetFirstNotCompleted();
+            var emailQueue = await emailQueueRepo.GetFirstNotCompleted(cancellationToken);
             if (emailQueue == null) return;
             if (emailQueue.Initiator == "ResetPassword") {
                 await SendResetPasswordAsync(emailQueue, cancellationToken);
@@ -102,7 +101,7 @@ namespace API.Infrastructure.EmailServices {
             var x = await userManager.Users.FirstOrDefaultAsync(x => x.Id == emailQueue.EntityId.ToString(), cancellationToken);
             if (x != null) {
                 var token = await userManager.GeneratePasswordResetTokenAsync(x);
-                var callbackUrl = environmentSettings.BaseUrl + "/#/resetPassword?email=" + x.Email + "&token=" + WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+                var callbackUrl = environmentSettings.BaseUrl + "/#/resetPassword?email=" + Uri.EscapeDataString(x.Email) + "&token=" + WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
                 await emailAccountSender.EmailForgotPassword(x.UserName, x.Displayname, x.Email, callbackUrl, cancellationToken);
                 emailQueue.IsSent = 1;
             } else {
@@ -125,7 +124,7 @@ namespace API.Infrastructure.EmailServices {
         }
 
         private async Task SendReservationAsync(EmailQueue emailQueue, CancellationToken cancellationToken) {
-            var reservation = await reservationReadRepo.GetByIdAsync(emailQueue.EntityId.ToString(), true);
+            var reservation = await reservationReadRepo.GetByIdAsync(emailQueue.EntityId.ToString(), true, cancellationToken);
             if (reservation != null) {
                 await checkInSendToEmail.SendReservationToEmail(
                     mapper.Map<Reservation, CheckInBoardingPassReservationVM>(reservation),
@@ -140,15 +139,16 @@ namespace API.Infrastructure.EmailServices {
         }
 
         private async Task DoInvoiceTasks(EmailQueue emailQueue, CancellationToken cancellationToken) {
-            var invoice = await invoiceReadRepo.GetByIdForPdfAsync(emailQueue.EntityId.ToString());
+            var invoice = await invoiceReadRepo.GetByIdForPdfAsync(emailQueue.EntityId.ToString(), cancellationToken);
             if (invoice != null) {
                 if (invoicePdfRepo.BuildPdf(mapper.Map<Invoice, InvoicePdfVM>(invoice)) != "") {
                     await emailInvoiceSender.SendInvoiceToEmail(emailQueue, invoice.Customer.Email, cancellationToken);
+                    await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
                     emailQueue.IsSent = 1;
-                    emailQueueRepo.Update(emailQueue);
                     invoice.IsEmailPending = false;
                     invoice.IsEmailSent = true;
-                    invoiceUpdateRepo.Update(invoice);
+                    await context.SaveChangesAsync(cancellationToken);
+                    await transaction.CommitAsync(cancellationToken);
                 } else {
                     emailQueue.IsSent = 3;
                     emailQueueRepo.Update(emailQueue);
@@ -162,15 +162,16 @@ namespace API.Infrastructure.EmailServices {
         }
 
         private async Task DoReceiptTasks(EmailQueue emailQueue, CancellationToken cancellationToken) {
-            var receipt = await receiptRepo.GetByIdForPdfAsync(emailQueue.EntityId.ToString());
+            var receipt = await receiptRepo.GetByIdForPdfAsync(emailQueue.EntityId.ToString(), cancellationToken);
             if (receipt != null) {
                 if (receiptPdfRepo.BuildPdf(mapper.Map<Receipt, ReceiptPdfVM>(receipt)) != "") {
                     await emailReceiptSender.SendReceiptToEmail(emailQueue, receipt.Customer.Email, cancellationToken);
+                    await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
                     emailQueue.IsSent = 1;
-                    emailQueueRepo.Update(emailQueue);
                     receipt.IsEmailPending = false;
                     receipt.IsEmailSent = true;
-                    receiptRepo.Update(receipt);
+                    await context.SaveChangesAsync(cancellationToken);
+                    await transaction.CommitAsync(cancellationToken);
                 } else {
                     emailQueue.IsSent = 3;
                     emailQueueRepo.Update(emailQueue);
@@ -191,7 +192,7 @@ namespace API.Infrastructure.EmailServices {
             };
             var filenames = new List<string>();
             for (int i = 1; i <= 2; i++) {
-                filenames.Add(await ledgerPdfBuilder.CreatePdfLedger(ledgerCriteria, i));
+                filenames.Add(await ledgerPdfBuilder.CreatePdfLedger(ledgerCriteria, i, cancellationToken));
             }
             var x = new EmailLedgerVM {
                 CustomerId = (int)emailQueue.CustomerId,

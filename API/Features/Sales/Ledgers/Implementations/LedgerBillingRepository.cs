@@ -12,6 +12,7 @@ using Microsoft.Extensions.Options;
 using API.Features.Sales.Transactions;
 using AutoMapper;
 using System.Threading.Tasks;
+using System.Threading;
 
 namespace API.Features.Sales.Ledgers {
 
@@ -27,7 +28,7 @@ namespace API.Features.Sales.Ledgers {
             this.mapper = mapper;
         }
 
-        public async Task<IEnumerable<LedgerVM>> GetForLedger(bool ignoreConnectedUserIdentity, string fromDate, string toDate, int customerId, int? shipOwnerId) {
+        public async Task<IEnumerable<LedgerVM>> GetForLedger(bool ignoreConnectedUserIdentity, string fromDate, string toDate, int customerId, int? shipOwnerId, CancellationToken cancellationToken) {
             var connectedCustomerId = ignoreConnectedUserIdentity ? null : GetConnectedCustomerIdForConnectedUser();
             var records = await context.Transactions
                 .AsNoTracking()
@@ -41,7 +42,7 @@ namespace API.Features.Sales.Ledgers {
                         ? x.CustomerId == customerId
                         : x.CustomerId == connectedCustomerId))
                 .OrderBy(x => x.Date)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
             return mapper.Map<IEnumerable<TransactionsBase>, IEnumerable<LedgerVM>>(records);
         }
 

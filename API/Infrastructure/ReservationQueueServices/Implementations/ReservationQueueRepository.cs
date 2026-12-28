@@ -37,13 +37,11 @@ namespace API.Infrastructure.ReservationQueueServices {
         }
 
         public async Task<ReservationQueue> CreateAsync(ReservationQueue entity, CancellationToken cancellationToken) {
-            await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
             context.Add(entity);
             await context.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
             return entity;
         }
-
+        
     }
 
 }

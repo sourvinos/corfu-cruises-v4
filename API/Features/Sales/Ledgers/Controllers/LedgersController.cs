@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using API.Infrastructure.Helpers;
 using API.Infrastructure.Responses;
@@ -24,14 +25,14 @@ namespace API.Features.Sales.Ledgers {
 
         [HttpPost("getLedger")]
         [Authorize(Roles = "admin")]
-        public Task<List<LedgerVM>> GetLedger([FromBody] LedgerCriteria criteria) {
-            return ProcessLedger(criteria);
+        public Task<List<LedgerVM>> GetLedger([FromBody] LedgerCriteria criteria, CancellationToken cancellationToken) {
+            return ProcessLedger(criteria, cancellationToken);
         }
 
         [HttpPost("buildPdf")]
         [Authorize(Roles = "admin")]
-        public async Task<ResponseWithBody> BuildPdf([FromBody] LedgerCriteria criteria) {
-            var x = await ledgerPdfBuilder.CreatePdfLedger(criteria, (int)criteria.ShipOwnerId);
+        public async Task<ResponseWithBody> BuildPdf([FromBody] LedgerCriteria criteria, CancellationToken cancellationToken) {
+            var x = await ledgerPdfBuilder.CreatePdfLedger(criteria, (int)criteria.ShipOwnerId, cancellationToken);
             if (x != null) {
                 return new ResponseWithBody {
                     Code = 200,
@@ -52,8 +53,8 @@ namespace API.Features.Sales.Ledgers {
             return ledgerPdfBuilder.OpenPdf(filename);
         }
 
-        private async Task<List<LedgerVM>> ProcessLedger(LedgerCriteria criteria) {
-            var records = repo.BuildBalanceForLedger(await repo.GetForLedger(true, criteria.FromDate, criteria.ToDate, criteria.CustomerId, criteria?.ShipOwnerId));
+        private async Task<List<LedgerVM>> ProcessLedger(LedgerCriteria criteria, CancellationToken cancellationToken) {
+            var records = repo.BuildBalanceForLedger(await repo.GetForLedger(true, criteria.FromDate, criteria.ToDate, criteria.CustomerId, criteria?.ShipOwnerId, cancellationToken));
             var previous = repo.BuildPrevious(records, criteria.FromDate);
             var requested = repo.BuildRequested(records, criteria.FromDate);
             var total = repo.BuildTotal(records);

@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using API.Infrastructure.Helpers;
+using System.Threading;
 
 namespace API.Features.Reservations.Reservations {
 
@@ -69,7 +70,7 @@ namespace API.Features.Reservations.Reservations {
             };
         }
 
-        public async Task<Reservation> GetByIdAsync(string reservationId, bool includeTables) {
+        public async Task<Reservation> GetByIdAsync(string reservationId, bool includeTables, CancellationToken cancellationToken) {
             return includeTables
                 ? await context.Reservations
                     .AsNoTracking()
@@ -83,14 +84,14 @@ namespace API.Features.Reservations.Reservations {
                     .Include(x => x.Passengers).ThenInclude(x => x.Gender)
                     .Include(x => x.Passengers).ThenInclude(x => x.Nationality)
                     .Where(x => x.ReservationId.ToString() == reservationId)
-                    .SingleOrDefaultAsync()
-               : await context.Reservations
-                  .AsNoTracking()
-                  .Include(x => x.Passengers)
-                  .Where(x => x.ReservationId.ToString() == reservationId)
-                  .SingleOrDefaultAsync();
+                    .SingleOrDefaultAsync(cancellationToken)
+                : await context.Reservations
+                    .AsNoTracking()
+                    .Include(x => x.Passengers)
+                    .Where(x => x.ReservationId.ToString() == reservationId)
+                    .SingleOrDefaultAsync(cancellationToken);
         }
-
+        
         public async Task<Reservation> GetByIdForPatchEmailSent(string reservationId) {
             return await context.Reservations
                 .AsNoTracking()

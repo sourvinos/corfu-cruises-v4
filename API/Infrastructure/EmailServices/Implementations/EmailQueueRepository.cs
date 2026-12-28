@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using System;
 using API.Infrastructure.Helpers;
+using System.Threading;
 
 namespace API.Infrastructure.EmailServices {
 
@@ -16,13 +17,14 @@ namespace API.Infrastructure.EmailServices {
 
         public EmailQueueRepository(AppDbContext appDbContext, IHttpContextAccessor httpContext, IOptions<TestingEnvironment> settings, UserManager<UserExtended> userManager) : base(appDbContext, httpContext, settings, userManager) { }
 
-        public async Task<EmailQueue> GetFirstNotCompleted() {
+        public async Task<EmailQueue> GetFirstNotCompleted(CancellationToken cancellationToken) {
             return await context.EmailQueues
                 .Where(x => x.IsSent == 0)
-                .OrderBy(x => x.Priority).ThenBy(x => x.PostAt)
-                .FirstOrDefaultAsync();
+                .OrderBy(x => x.Priority)
+                .ThenBy(x => x.PostAt)
+                .FirstOrDefaultAsync(cancellationToken);
         }
-
+        
         public async Task<EmailQueue> GetByIdAsync(string entityId) {
             return await context.EmailQueues
                 .FirstOrDefaultAsync(x => x.EntityId.ToString() == entityId);

@@ -4,6 +4,7 @@ using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace API.Features.Sales.Invoices {
@@ -27,10 +28,10 @@ namespace API.Features.Sales.Invoices {
 
         [HttpPost("buildInvoicePdfs")]
         [Authorize(Roles = "admin")]
-        public async Task<ResponseWithBody> BuildInvoicePdfsAsync([FromBody] string[] invoiceIds) {
+        public async Task<ResponseWithBody> BuildInvoicePdfsAsync([FromBody] string[] invoiceIds, CancellationToken cancellationToken) {
             var filenames = new List<string>();
             foreach (var invoiceId in invoiceIds) {
-                var x = await invoiceReadRepo.GetByIdForPdfAsync(invoiceId);
+                var x = await invoiceReadRepo.GetByIdForPdfAsync(invoiceId, cancellationToken);
                 if (x != null) {
                     var z = invoicePdfRepo.BuildPdf(mapper.Map<Invoice, InvoicePdfVM>(x));
                     filenames.Add(z);
@@ -50,10 +51,10 @@ namespace API.Features.Sales.Invoices {
 
         [HttpPost("buildMultiPagePdf")]
         [Authorize(Roles = "admin")]
-        public async Task<ResponseWithBody> BuildMultiPagePdfAsync([FromBody] string[] invoiceIds) {
+        public async Task<ResponseWithBody> BuildMultiPagePdfAsync([FromBody] string[] invoiceIds, CancellationToken cancellationToken) {
             var invoices = new List<InvoicePdfVM>();
             foreach (var invoiceId in invoiceIds) {
-                var x = await invoiceReadRepo.GetByIdForPdfAsync(invoiceId);
+                var x = await invoiceReadRepo.GetByIdForPdfAsync(invoiceId, cancellationToken);
                 if (x != null) {
                     invoices.Add(mapper.Map<Invoice, InvoicePdfVM>(x));
                 } else {

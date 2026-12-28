@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using API.Features.Reservations.Customers;
 using API.Features.Reservations.Schedules;
@@ -71,8 +72,8 @@ namespace API.Features.Reservations.Reservations {
 
         [HttpGet("{reservationId}")]
         [Authorize(Roles = "user, admin")]
-        public async Task<ResponseWithBody> GetByIdAsync(string reservationId) {
-            var x = await reservationReadRepo.GetByIdAsync(reservationId, true);
+        public async Task<ResponseWithBody> GetByIdAsync(string reservationId, CancellationToken cancellationToken) {
+            var x = await reservationReadRepo.GetByIdAsync(reservationId, true, cancellationToken);
             if (x != null) {
                 if (Identity.IsUserAdmin(httpContext) || reservationValidation.IsUserOwner(x.CustomerId)) {
                     return new ResponseWithBody {
@@ -120,8 +121,8 @@ namespace API.Features.Reservations.Reservations {
         [HttpPut]
         [Authorize(Roles = "user, admin")]
         [ServiceFilter(typeof(ModelValidationAttribute))]
-        public async Task<ResponseWithBody> PutAsync([FromBody] ReservationWriteDto reservation) {
-            var x = await reservationReadRepo.GetByIdAsync(reservation.ReservationId.ToString(), false);
+        public async Task<ResponseWithBody> PutAsync([FromBody] ReservationWriteDto reservation, CancellationToken cancellationToken) {
+            var x = await reservationReadRepo.GetByIdAsync(reservation.ReservationId.ToString(), false, cancellationToken);
             if (x != null) {
                 if (Identity.IsUserAdmin(httpContext) || reservationValidation.IsUserOwner(x.CustomerId)) {
                     UpdateDriverIdWithNull(reservation);
@@ -154,8 +155,8 @@ namespace API.Features.Reservations.Reservations {
 
         [HttpDelete("{id}")]
         [Authorize(Roles = "admin")]
-        public async Task<Response> Delete([FromRoute] string id) {
-            var x = await reservationReadRepo.GetByIdAsync(id, false);
+        public async Task<Response> Delete([FromRoute] string id, CancellationToken cancellationToken) {
+            var x = await reservationReadRepo.GetByIdAsync(id, false, cancellationToken);
             if (x != null) {
                 reservationUpdateRepo.Delete(x);
                 return new Response {

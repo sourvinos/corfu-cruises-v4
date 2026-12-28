@@ -12,6 +12,7 @@ using AutoMapper;
 using System;
 using Microsoft.EntityFrameworkCore.Storage;
 using API.Infrastructure.Helpers;
+using System.Threading;
 
 namespace API.Features.Sales.Receipts {
 
@@ -79,7 +80,7 @@ namespace API.Features.Sales.Receipts {
                     .SingleOrDefaultAsync();
         }
 
-        public async Task<Receipt> GetByIdForPdfAsync(string invoiceId) {
+        public async Task<Receipt> GetByIdForPdfAsync(string invoiceId, CancellationToken cancellationToken) {
             return await context.Receipts
                 .Include(x => x.Customer).ThenInclude(x => x.TaxOffice)
                 .Include(x => x.Customer).ThenInclude(x => x.Nationality)
@@ -89,7 +90,7 @@ namespace API.Features.Sales.Receipts {
                 .Include(x => x.DocumentType)
                 .Include(x => x.PaymentMethod)
                 .Where(x => x.InvoiceId.ToString() == invoiceId)
-                .SingleOrDefaultAsync();
+                .SingleOrDefaultAsync(cancellationToken);
         }
 
         public void UpdateEmailStatus(Receipt receipt, string receiptId, bool isEmailPending, bool isEmailSent) {
