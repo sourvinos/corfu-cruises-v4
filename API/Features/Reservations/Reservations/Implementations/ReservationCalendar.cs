@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using API.Features.Reservations.Destinations;
 
 namespace API.Features.Reservations.Reservations {
 
@@ -24,7 +25,7 @@ namespace API.Features.Reservations.Reservations {
         }
 
         public IEnumerable<ReservationCalendarGroupVM> GetForCalendar(string fromDate, string toDate) {
-            return CreateCalendar(GetSchedules(fromDate, toDate), GetReservations(fromDate, toDate));
+            return CreateCalendar(GetSchedules(fromDate, toDate), GetReservations(fromDate, toDate), context.Destinations.ToList());
         }
 
         /// <summary>
@@ -75,20 +76,50 @@ namespace API.Features.Reservations.Reservations {
         /// <returns>
         ///     A list of ReservationCalendarGroupVM objects
         /// </returns>
-        private static IEnumerable<ReservationCalendarGroupVM> CreateCalendar(IList<ScheduleVM> schedules, IList<ReservationVM> reservations) {
+        private static IEnumerable<ReservationCalendarGroupVM> CreateCalendar(IList<ScheduleVM> schedules, IList<ReservationVM> reservations, IList<Destination> allDestinations) {
             foreach (var schedule in schedules) {
-                schedule.Pax = reservations.Where(x => x.Date == schedule.Date && x.DestinationId == schedule.Destination.Id).Select(x => x.Pax).SingleOrDefault();
+                schedule.Pax = reservations
+                    .Where(x => x.Date == schedule.Date && x.DestinationId == schedule.Destination.Id)
+                    .Select(x => x.Pax)
+                    .SingleOrDefault();
             }
-            return schedules.GroupBy(x => new { x.Date }).Select(x => new ReservationCalendarGroupVM {
-                Date = x.Key.Date,
+            var calendar = schedules.GroupBy(x => x.Date).Select(x => new ReservationCalendarGroupVM {
+                Date = x.Key,
                 Destinations = x.GroupBy(v => new { v.Destination.Id, v.Destination.Abbreviation, v.Destination.Description, v.Pax }).Select(x => new DestinationCalendarVM {
                     Id = x.Key.Id,
                     Abbreviation = x.Key.Abbreviation,
                     Description = x.Key.Description,
-                    Pax = x.Key.Pax
+                    Pax = x.Key.Pax,
+                    HasSchedule = true
                 }),
                 Pax = x.Sum(x => x.Pax)
-            });
+            }).ToList();
+            var reservationGroups = reservations
+                .GroupBy(x => new { x.Date, x.DestinationId })
+                .Where(x => !schedules.Any(s => s.Date == x.Key.Date && s.Destination.Id == x.Key.DestinationId));
+            foreach (var reservationGroup in reservationGroups) {
+                var destination = allDestinations.Single(x => x.Id == reservationGroup.Key.DestinationId);
+                var pax = reservationGroup.Sum(x => x.Pax);
+                var group = calendar.FirstOrDefault(x => x.Date == reservationGroup.Key.Date);
+                var destinationVM = new DestinationCalendarVM {
+                    Id = destination.Id,
+                    Abbreviation = destination.Abbreviation,
+                    Description = destination.Description,
+                    Pax = pax,
+                    HasSchedule = false
+                };
+                if (group == null) {
+                    calendar.Add(new ReservationCalendarGroupVM {
+                        Date = reservationGroup.Key.Date,
+                        Destinations = [destinationVM],
+                        Pax = pax
+                    });
+                } else {
+                    group.Destinations = group.Destinations.Append(destinationVM).ToList();
+                    group.Pax += pax;
+                }
+            }
+            return calendar.OrderBy(x => x.Date);
         }
 
         /// <summary>

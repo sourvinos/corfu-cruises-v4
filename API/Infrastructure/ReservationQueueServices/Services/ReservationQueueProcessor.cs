@@ -58,16 +58,13 @@ namespace API.Infrastructure.ReservationQueueServices {
 
         private async Task UpdateQueueAsync(ReservationParametersVM parameters, CancellationToken cancellationToken) {
             var fromDate = DateHelpers.DateToISOString(DateHelpers.GetLocalDateTime().AddDays(-1));
-            var toDate = DateHelpers.DateToISOString(DateHelpers.GetLocalDateTime().AddYears(1));
+            var toDate = DateHelpers.DateToISOString(DateHelpers.GetLocalDateTime().AddMonths(4));
             using HttpClient httpClient = httpClientFactory.CreateClient();
             httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             httpClient.DefaultRequestHeaders.Add("API-Key", parameters.APIKey);
             string response;
             try {
-                response = await httpClient.GetStringAsync(
-                    $"{parameters.APIUrl}/bookings?activity_date_time_from={fromDate}&activity_date_time_to={toDate}",
-                    cancellationToken
-                );
+                response = await httpClient.GetStringAsync($"{parameters.APIUrl}/bookings?activity_date_time_from={fromDate}&activity_date_time_to={toDate}", cancellationToken);
             }
             catch (HttpRequestException ex) {
                 Log.Warning(ex, "Unable to update reservation queue from LinkTwist. Existing queue items will still be processed.");
@@ -79,9 +76,7 @@ namespace API.Infrastructure.ReservationQueueServices {
             }
             ReservationLinkTwist[] x;
             try {
-                x = JsonSerializer.Deserialize<ReservationLinkTwist[]>(response)?
-                    .OrderBy(x => x.Details?.FirstOrDefault()?.Date)
-                    .ToArray();
+                x = JsonSerializer.Deserialize<ReservationLinkTwist[]>(response)?.OrderBy(x => x.Details?.FirstOrDefault()?.Date).ToArray();
             }
             catch (JsonException ex) {
                 Log.Warning(ex, "LinkTwist returned an invalid bookings response. Existing queue items will still be processed.");

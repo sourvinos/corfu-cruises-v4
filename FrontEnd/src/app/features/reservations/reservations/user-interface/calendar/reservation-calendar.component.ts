@@ -13,6 +13,7 @@ import { MessageCalendarService } from 'src/app/shared/services/message-calendar
 import { MessageDialogService } from 'src/app/shared/services/message-dialog.service'
 import { MessageLabelService } from 'src/app/shared/services/message-label.service'
 import { SessionStorageService } from 'src/app/shared/services/session-storage.service'
+import { EmojiService } from 'src/app/shared/services/emoji.service'
 
 @Component({
     selector: 'calendar',
@@ -38,7 +39,7 @@ export class ReservationCalendarComponent {
 
     // #endregion
 
-    constructor(private activatedRoute: ActivatedRoute, private dateAdapter: DateAdapter<any>, private dateHelperService: DateHelperService, private dialogService: DialogService, private helperService: HelperService, private interactionService: InteractionService, private localStorageService: LocalStorageService, private messageCalendarService: MessageCalendarService, private messageDialogService: MessageDialogService, private messageLabelService: MessageLabelService, private router: Router, private sessionStorageService: SessionStorageService) {
+    constructor(private activatedRoute: ActivatedRoute, private dateAdapter: DateAdapter<any>, private dateHelperService: DateHelperService, private dialogService: DialogService, private emojiService: EmojiService, private helperService: HelperService, private interactionService: InteractionService, private localStorageService: LocalStorageService, private messageCalendarService: MessageCalendarService, private messageDialogService: MessageDialogService, private messageLabelService: MessageLabelService, private router: Router, private sessionStorageService: SessionStorageService) {
         this.router.events.subscribe((navigation) => {
             if (navigation instanceof NavigationEnd && navigation.url == this.url) {
                 this.updateVariables()
@@ -110,6 +111,10 @@ export class ReservationCalendarComponent {
         this.sessionStorageService.saveItem('fromDate', event + '-' + '01' + '-' + '01')
         this.sessionStorageService.saveItem('toDate', event + '-' + '01' + '-' + this.sessionStorageService.getItem('dayCount'))
         this.router.navigate([this.url])
+    }
+
+    public getIconForNoSchedule(hasSchedule: boolean): string {
+        return hasSchedule ? '' : this.emojiService.getEmoji('warning')
     }
 
     public getLabel(id: string): string {

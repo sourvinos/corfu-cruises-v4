@@ -25,7 +25,7 @@
                     <div *ngIf="day.destinations != undefined" class="reservation-data">
                         <div class="reservation">
                             <div class="destinations" *ngFor="let destination of day.destinations">
-                                <div class="destination-description">{{ destination.abbreviation }}</div>
+                                <div class="destination-description">{{ getIconForNoSchedule(destination.hasSchedule) }} {{ destination.abbreviation }}</div>
                                 <div class="destination-pax">{{ destination.pax }}</div>
                             </div>
                         </div>
